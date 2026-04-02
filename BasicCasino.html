@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Blackjack</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #02140a;
+      color: #fff;
+      text-align: center;
+      margin: 0;
+      overflow-x: hidden;
+    }
+
+    /* Moving suits background */
+    .background-suits {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      font-size: 40px;
+      line-height: 1.6;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      z-index: -1;
+      opacity: 0.25;
+      animation: suitsFall 20s linear infinite;
+    }
+    .background-suits span {
+      display: block;
+      white-space: pre;
+      background: linear-gradient(180deg,
+        #ff1744,
+        #ffd600,
+        #00e676,
+        #2979ff,
+        #ff9100,
+        #f50057);
+      -webkit-background-clip: text;
+      color: transparent;
+      text-shadow: 0 0 8px rgba(255,255,255,0.4);
+    }
+    @keyframes suitsFall {
+      0%   { transform: translateY(-20%); }
+      50%  { transform: translateY(10%); }
+      100% { transform: translateY(-20%); }
+    }
+
+    #game, #bet-screen, #win-screen, #cheat-win-screen {
+      display: none;
+    }
+
+    .card-area { margin: 10px 0; }
+    .cards { min-height: 40px; }
+
+    button {
+      margin: 5px;
+      padding: 6px 10px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    #info { margin-top: 10px; min-height: 20px; }
+
+    #streak {
+      position: fixed;
+      top: 10px;
+      right: 10px;
+      background: #ff4500;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-weight: bold;
+      box-shadow: 0 0 10px rgba(0,0,0,0.6);
+    }
+
+    #start-screen { margin-top: 80px; }
+
+    input[type="number"] {
+      padding: 5px;
+      font-size: 14px;
+      width: 120px;
+    }
+
+    /* Goal buttons row */
+    .goal-row {
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+      flex-wrap: nowrap;
+      margin-top: 10px;
+    }
+    .goal-row button {
+      padding: 4px 6px;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+    .goal-selected {
+      border: 2px solid #ffd700;
+      background: #333;
+    }
+
+    /* 5-card popup */
+    #five-card-popup {
+      position: fixed;
+      top: 40%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.5);
+      padding: 20px 40px;
+      background: radial-gradient(circle, #ffea00, #ff6d00, #d50000);
+      color: black;
+      font-size: 32px;
+      border-radius: 16px;
+      display: none;
+      animation: fiveCardPop 3s ease-out forwards;
+      z-index: 20;
+      text-shadow: 0 0 10px rgba(0,0,0,0.7);
+      box-shadow: 0 0 25px rgba(255,255,0,0.8);
+    }
+    @keyframes fiveCardPop {
+      0%   { transform: translate(-50%, -50%) scale(0.4); opacity: 0; }
+      20%  { transform: scale(1.2); opacity: 1; }
+      60%  { transform: scale(1); opacity: 1; }
+      100% { transform: scale(0.9); opacity: 0; }
+    }
+
+    /* Streak flame burst */
+    #streak-burst {
+      position: fixed;
+      top: 50px;
+      right: 20px;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-weight: bold;
+      font-size: 16px;
+      color: #000;
+      display: none;
+      z-index: 25;
+      text-shadow: 0 0 6px rgba(0,0,0,0.7);
+      box-shadow: 0 0 18px rgba(0,0,0,0.8);
+      animation: flameBurst 2s ease-out forwards;
+    }
+    @keyframes flameBurst {
+      0%   { transform: scale(0.4); opacity: 0; }
+      20%  { transform: scale(1.3); opacity: 1; }
+      60%  { transform: scale(1); opacity: 1; }
+      100% { transform: scale(0.9); opacity: 0; }
+    }
+
+    /* Music hint */
+    #music-note {
+      position: fixed;
+      bottom: 10px;
+      left: 10px;
+      font-size: 12px;
+      opacity: 0.7;
+    }
+
+    /* Win screen */
+    #win-screen {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle, #fff8e1, #ffd54f, #ffb300);
+      color: #3e2723;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+    }
+
+    #win-title {
+      font-size: 32px;
+      font-weight: bold;
+      margin-bottom: 10px;
+      text-shadow: 0 0 10px rgba(255,255,255,0.8);
+    }
+
+    #win-details {
+      margin-bottom: 20px;
+      font-size: 16px;
+    }
+
+    /* Gold confetti */
+    #confetti-container {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 55;
+    }
+    .confetti {
+      position: absolute;
+      width: 6px;
+      height: 14px;
+      background: linear-gradient(180deg, #fff8e1, #ffd54f, #ffb300, #ff6f00);
+      opacity: 0.9;
+      animation: confettiFall linear forwards;
+    }
+
+    /* Orange cheat confetti */
+    .cheat-confetti {
+      position: absolute;
+      width: 6px;
+      height: 14px;
+      background: linear-gradient(180deg, #ffe0b2, #ff9800, #ef6c00, #e65100);
+      opacity: 0.9;
+      animation: confettiFall linear forwards;
+    }
+
+    @keyframes confettiFall {
+      0%   { transform: translateY(-10vh) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(110vh) rotate(360deg); opacity: 0; }
+    }
+
+    /* Lose overlay */
+    #lose-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.8);
+      color: #ff5252;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 40;
+      font-size: 28px;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+
+<!-- Moving suits background -->
+<div class="background-suits">
+  <span>
+♠ ♣ ♥ ♦ ♠ ♣ ♥ ♦ ♠ ♣ ♥ ♦
+♣ ♥ ♦ ♠ ♣ ♥ ♦ ♠ ♣ ♥ ♦ ♠
+♥ ♦ ♠ ♣ ♥ ♦ ♠ ♣ ♥ ♦ ♠ ♣
+♦ ♠ ♣ ♥ ♦ ♠ ♣ ♥ ♦ ♠ ♣ ♥
+♠ ♣ ♥ ♦ ♠ ♣ ♥ ♦ ♠ ♣ ♥ ♦
+♣ ♥ ♦ ♠ ♣ ♥ ♦ ♠ ♣ ♥ ♦ ♠
+♥ ♦ ♠ ♣ ♥ ♦ ♠ ♣ ♥ ♦ ♠ ♣
+♦ ♠ ♣ ♥ ♦ ♠ ♣ ♥ ♦ ♠ ♣ ♥
+  </span>
+</div>
+
+<div id="streak">🔥 Streak: 0</div>
+<div id="five-card-popup">🔥 5 CARD WIN! 🔥</div>
+<div id="streak-burst">🔥 STREAK!</div>
+
+<!-- Music -->
+<audio id="bg-music" src="soft-beat.mp3" loop autoplay></audio>
+<div id="music-note">🎵 Soft beat playing</div>
+
+<!-- Lose overlay -->
+<div id="lose-overlay">YOU LOST! 💀</div>
+
+<!-- Normal Win Screen -->
+<div id="win-screen">
+  <div id="confetti-container"></div>
+  <div id="win-title">YOU CAN GO HOME, YOU WON!</div>
+  <div id="win-details">
+    <p id="win-balance"></p>
+    <p id="win-highscore"></p>
+  </div>
+  <button id="win-back-btn">Return to Start</button>
+</div>
+
+<!-- Cheat Win Screen -->
+<div id="cheat-win-screen" style="
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(circle, #ffe0b2, #ff9800, #ef6c00);
+  color: #3e2723;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 60;
+">
+  <div id="cheat-confetti-container"></div>
+  <div style="font-size: 32px; font-weight: bold; margin-bottom: 10px;">
+    YOU CAN GO HOME, YOU WON!
+  </div>
+  <p style="font-size: 18px;">(Cheat Win – Does Not Count)</p>
+  <button id="cheat-back-btn" style="padding: 8px 16px; font-size: 14px;">
+    Return to Start
+  </button>
+</div>
+
+<!-- Start Screen -->
+<div id="start-screen">
+  <h1>Blackjack</h1>
+  <p>Start with £10,000. Try not to lose it all.</p>
+  <p id="highscore-display"></p>
+
+  <p>Choose win goal:</p>
+  <div class="goal-row">
+    <button class="goal-btn" data-goal="100000">£100k</button>
+    <button class="goal-btn" data-goal="250000">£250k</button>
+    <button class="goal-btn" data-goal="500000">£500k</button>
+    <button class="goal-btn" data-goal="750000">£750k</button>
+    <button class="goal-btn" data-goal="1000000">£1M</button>
+    <button class="goal-btn" data-goal="endless">Endless</button>
+  </div>
+
+  <br>
+  <button id="start-btn">Start Game</button>
+</div>
+
+<!-- Bet Screen -->
+<div id="bet-screen">
+  <h2>Place Your Bet</h2>
+  <p id="balance-display"></p>
+  <p id="bet-highscore-display"></p>
+  <input type="text" id="bet-input">
+  <br><br>
+  <button id="max-bet-btn">Max</button>
+  <button id="prev-bet-btn">Previous</button>
+  <br><br>
+  <button id="place-bet-btn">Deal</button>
+</div>
+
+<!-- Game Screen -->
+<div id="game">
+  <h2>Blackjack</h2>
+  <p id="balance-display-game"></p>
+  <p id="current-bet-display"></p>
+  <p id="game-highscore-display"></p>
+
+  <div class="card-area">
+    <h3>Dealer</h3>
+    <div class="cards" id="dealer-cards"></div>
+    <p id="dealer-total"></p>
+  </div>
+
+  <div class="card-area">
+    <h3>You</h3>
+    <div class="cards" id="player-cards"></div>
+    <p id="player-total"></p>
+  </div>
+
+  <div id="controls">
+    <button id="hit-btn">Hit</button>
+    <button id="stand-btn">Stand</button>
+  </div>
+
+  <div id="info"></div>
+
+  <button id="next-round-btn" style="display:none;">Next Round</button>
+</div>
+<script>
+/* ——————————————————————————————
+   VARIABLES
+—————————————————————————————— */
+let deck = [];
+let playerHand = [];
+let dealerHand = [];
+let balance = 10000;
+let currentBet = 0;
+let previousBet = 0;
+let streak = 0;
+let roundOver = false;
+let highScore = 10000;
+let targetGoal = 100000;
+let endlessMode = false;
+
+/* ——————————————————————————————
+   ELEMENTS
+—————————————————————————————— */
+const startScreen = document.getElementById('start-screen');
+const betScreen = document.getElementById('bet-screen');
+const gameScreen = document.getElementById('game');
+const winScreen = document.getElementById('win-screen');
+const cheatWinScreen = document.getElementById('cheat-win-screen');
+const loseOverlay = document.getElementById('lose-overlay');
+
+const balanceDisplay = document.getElementById('balance-display');
+const balanceDisplayGame = document.getElementById('balance-display-game');
+const currentBetDisplay = document.getElementById('current-bet-display');
+const highscoreDisplay = document.getElementById('highscore-display');
+const betHighscoreDisplay = document.getElementById('bet-highscore-display');
+const gameHighscoreDisplay = document.getElementById('game-highscore-display');
+
+const dealerCardsDiv = document.getElementById('dealer-cards');
+const playerCardsDiv = document.getElementById('player-cards');
+const dealerTotalP = document.getElementById('dealer-total');
+const playerTotalP = document.getElementById('player-total');
+const infoDiv = document.getElementById('info');
+
+const hitBtn = document.getElementById('hit-btn');
+const standBtn = document.getElementById('stand-btn');
+const nextRoundBtn = document.getElementById('next-round-btn');
+const streakDiv = document.getElementById('streak');
+
+const betInput = document.getElementById('bet-input');
+const maxBetBtn = document.getElementById('max-bet-btn');
+const prevBetBtn = document.getElementById('prev-bet-btn');
+
+const fiveCardPopup = document.getElementById('five-card-popup');
+const streakBurst = document.getElementById('streak-burst');
+
+const winBalanceP = document.getElementById('win-balance');
+const winHighscoreP = document.getElementById('win-highscore');
+const winBackBtn = document.getElementById('win-back-btn');
+
+const cheatBackBtn = document.getElementById('cheat-back-btn');
+const goalButtons = document.querySelectorAll('.goal-btn');
+
+const streakMilestones = [3, 5, 10, 25, 50, 100, 175, 250, 350, 500];
+const flameColors = ["#FF0000", "#FFD700", "#00E676", "#2979FF"];
+
+/* ——————————————————————————————
+   HIGH SCORE SYSTEM
+—————————————————————————————— */
+function loadHighScore() {
+  const stored = localStorage.getItem('bj_highscore');
+  if (stored) highScore = parseInt(stored, 10);
+  updateHighScoreDisplays();
+}
+
+function saveHighScore() {
+  localStorage.setItem('bj_highscore', highScore.toString());
+}
+
+function updateHighScoreIfNeeded() {
+  if (balance > highScore) {
+    highScore = balance;
+    saveHighScore();
+    updateHighScoreDisplays();
+  }
+}
+
+function updateHighScoreDisplays() {
+  highscoreDisplay.textContent = "High Score: £" + highScore.toLocaleString();
+  betHighscoreDisplay.textContent = "High Score: £" + highScore.toLocaleString();
+  gameHighscoreDisplay.textContent = "High Score: £" + highScore.toLocaleString();
+}
+
+/* ——————————————————————————————
+   POPUPS & ANIMATIONS
+—————————————————————————————— */
+function showFiveCardPopup() {
+  fiveCardPopup.style.display = "block";
+  fiveCardPopup.style.animation = "none";
+  void fiveCardPopup.offsetWidth;
+  fiveCardPopup.style.animation = "fiveCardPop 3s ease-out forwards";
+  setTimeout(() => fiveCardPopup.style.display = "none", 3000);
+}
+
+function triggerStreakAnimation(currentStreak) {
+  const index = streakMilestones.indexOf(currentStreak);
+  if (index === -1) return;
+
+  const duration = 2 + index;
+  const color = flameColors[Math.floor(Math.random() * flameColors.length)];
+
+  streakBurst.textContent = "🔥 STREAK " + currentStreak + "!";
+  streakBurst.style.background = `radial-gradient(circle, ${color}, #000)`;
+  streakBurst.style.display = "block";
+  streakBurst.style.animation = "none";
+  void streakBurst.offsetWidth;
+  streakBurst.style.animation = `flameBurst ${duration}s ease-out forwards`;
+
+  setTimeout(() => streakBurst.style.display = "none", duration * 1000);
+}
+
+/* ——————————————————————————————
+   CONFETTI (GOLD + CHEAT ORANGE)
+—————————————————————————————— */
+function launchConfetti() {
+  const container = document.getElementById('confetti-container');
+  container.innerHTML = "";
+  const count = 120;
+
+  for (let i = 0; i < count; i++) {
+    const c = document.createElement('div');
+    c.className = 'confetti';
+    c.style.left = Math.random() * 100 + 'vw';
+    c.style.animationDuration = (3 + Math.random() * 3) + 's';
+    c.style.animationDelay = (Math.random() * 1) + 's';
+    container.appendChild(c);
+  }
+
+  setTimeout(() => container.innerHTML = "", 6000);
+}
+
+function launchCheatConfetti() {
+  const container = document.getElementById('cheat-confetti-container');
+  container.innerHTML = "";
+  const count = 120;
+
+  for (let i = 0; i < count; i++) {
+    const c = document.createElement('div');
+    c.className = 'cheat-confetti';
+    c.style.left = Math.random() * 100 + 'vw';
+    c.style.animationDuration = (3 + Math.random() * 3) + 's';
+    c.style.animationDelay = (Math.random() * 1) + 's';
+    container.appendChild(c);
+  }
+
+  setTimeout(() => container.innerHTML = "", 6000);
+}
+
+/* ——————————————————————————————
+   SCREEN CONTROL
+—————————————————————————————— */
+function showStartScreen() {
+  winScreen.style.display = 'none';
+  cheatWinScreen.style.display = 'none';
+  gameScreen.style.display = 'none';
+  betScreen.style.display = 'none';
+  startScreen.style.display = 'block';
+  updateHighScoreDisplays();
+}
+
+winBackBtn.addEventListener('click', () => {
+  balance = 10000;
+  streak = 0;
+  showStartScreen();
+});
+
+cheatBackBtn.addEventListener('click', () => {
+  cheatWinScreen.style.display = 'none';
+  balance = 10000;
+  streak = 0;
+  showStartScreen();
+});
+
+/* ——————————————————————————————
+   GOAL BUTTONS
+—————————————————————————————— */
+goalButtons.forEach(btn => {
+  btn.addEventListener('click', () => {
+    goalButtons.forEach(b => b.classList.remove('goal-selected'));
+    btn.classList.add('goal-selected');
+
+    const val = btn.getAttribute('data-goal');
+    if (val === 'endless') {
+      endlessMode = true;
+      targetGoal = null;
+    } else {
+      endlessMode = false;
+      targetGoal = parseInt(val, 10);
+    }
+  });
+});
+goalButtons[0].classList.add('goal-selected');
+
+/* ——————————————————————————————
+   BETTING SCREEN
+—————————————————————————————— */
+function showBetScreen() {
+  gameScreen.style.display = 'none';
+  winScreen.style.display = 'none';
+  cheatWinScreen.style.display = 'none';
+  betScreen.style.display = 'block';
+  balanceDisplay.textContent = "Balance: £" + balance.toLocaleString();
+  betInput.value = "";
+  updateHighScoreDisplays();
+}
+
+/* ——————————————————————————————
+   CHEAT CODE (E)
+—————————————————————————————— */
+document.getElementById('place-bet-btn').addEventListener('click', () => {
+  const raw = betInput.value.trim();
+
+  if (raw.toUpperCase() === "E") {
+    balance += 10000;
+    cheatWinScreen.style.display = 'flex';
+    launchCheatConfetti();
+    return;
+  }
+
+  const bet = parseInt(raw, 10);
+  if (isNaN(bet) || bet <= 0) return alert("Enter a valid bet.");
+  if (bet > balance) return alert("You cannot bet more than your balance.");
+
+  currentBet = bet;
+  startRound();
+});
+
+/* ——————————————————————————————
+   GAME LOGIC
+—————————————————————————————— */
+document.getElementById('start-btn').addEventListener('click', () => {
+  startScreen.style.display = 'none';
+  showBetScreen();
+});
+
+maxBetBtn.addEventListener('click', () => betInput.value = balance);
+prevBetBtn.addEventListener('click', () => {
+  if (previousBet > 0) betInput.value = previousBet;
+});
+
+hitBtn.addEventListener('click', () => {
+  if (roundOver) return;
+
+  playerHand.push(drawCard());
+  renderHands(true);
+
+  if (playerHand.length === 5 && getHandValue(playerHand) <= 21) {
+    showFiveCardPopup();
+    endRound("player5");
+    return;
+  }
+
+  if (getHandValue(playerHand) > 21) endRound("bust");
+});
+
+standBtn.addEventListener('click', () => {
+  if (!roundOver) dealerTurn();
+});
+
+nextRoundBtn.addEventListener('click', () => {
+  if (balance > 0) showBetScreen();
+});
+
+/* ——————————————————————————————
+   ROUND START
+—————————————————————————————— */
+function startRound() {
+  betScreen.style.display = 'none';
+  gameScreen.style.display = 'block';
+  roundOver = false;
+  infoDiv.textContent = "";
+  nextRoundBtn.style.display = "none";
+  hitBtn.disabled = false;
+  standBtn.disabled = false;
+
+  deck = createDeck();
+  shuffle(deck);
+  playerHand = [drawCard(), drawCard()];
+  dealerHand = [drawCard(), drawCard()];
+
+  balanceDisplayGame.textContent = "Balance: £" + balance.toLocaleString();
+  currentBetDisplay.textContent = "Current Bet: £" + currentBet.toLocaleString();
+  updateHighScoreDisplays();
+
+  renderHands(true);
+}
+
+/* ——————————————————————————————
+   DECK FUNCTIONS
+—————————————————————————————— */
+function createDeck() {
+  const suits = ["♠", "♥", "♦", "♣"];
+  const ranks = ["A","2","3","4","5","6","7","8","9","10","J","Q","K"];
+  const d = [];
+  for (let s of suits) for (let r of ranks) d.push({rank:r, suit:s});
+  return d;
+}
+
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+}
+
+function drawCard() {
+  return deck.pop();
+}
+
+function getHandValue(hand) {
+  let total = 0, aces = 0;
+  for (let c of hand) {
+    if (c.rank === "A") { total += 11; aces++; }
+    else if (["K","Q","J"].includes(c.rank)) total += 10;
+    else total += parseInt(c.rank);
+  }
+  while (total > 21 && aces > 0) { total -= 10; aces--; }
+  return total;
+}
+
+/* ——————————————————————————————
+   RENDER HANDS
+—————————————————————————————— */
+function renderHands(hideDealer) {
+  dealerCardsDiv.innerHTML = "";
+  playerCardsDiv.innerHTML = "";
+
+  dealerHand.forEach((card, i) => {
+    const span = document.createElement("span");
+    span.style.margin = "0 4px";
+    span.textContent = (i === 0 && hideDealer) ? "🂠" : card.rank + card.suit;
+    dealerCardsDiv.appendChild(span);
+  });
+
+  playerHand.forEach(card => {
+    const span = document.createElement("span");
+    span.style.margin = "0 4px";
+    span.textContent = card.rank + card.suit;
+    playerCardsDiv.appendChild(span);
+  });
+
+  playerTotalP.textContent = "Your total: " + getHandValue(playerHand);
+  dealerTotalP.textContent = hideDealer ? "Dealer total: ?" : "Dealer total: " + getHandValue(dealerHand);
+}
+
+/* ——————————————————————————————
+   DEALER TURN
+—————————————————————————————— */
+function dealerTurn() {
+  while (getHandValue(dealerHand) < 17 && dealerHand.length < 5) {
+    dealerHand.push(drawCard());
+  }
+
+  if (dealerHand.length === 5 && getHandValue(dealerHand) <= 21) {
+    showFiveCardPopup();
+    endRound("dealer5");
+    return;
+  }
+
+  renderHands(false);
+  const p = getHandValue(playerHand);
+  const d = getHandValue(dealerHand);
+
+  if (d > 21) endRound("win");
+  else if (p > d) endRound("win");
+  else if (p < d) endRound("lose");
+  else tieBreaker();
+}
+
+/* ——————————————————————————————
+   TIEBREAKER
+—————————————————————————————— */
+function tieBreaker() {
+  const pCards = playerHand.length;
+  const dCards = dealerHand.length;
+
+  if (pCards < dCards) endRound("win");
+  else if (dCards < pCards) endRound("lose");
+  else {
+    const p = getHandValue(playerHand);
+    const d = getHandValue(dealerHand);
+    if (p > d) endRound("win");
+    else if (d > p) endRound("lose");
+    else endRound("push");
+  }
+}
+
+/* ——————————————————————————————
+   WIN GOAL CHECK
+—————————————————————————————— */
+function checkWinGoal() {
+  if (endlessMode || targetGoal == null) return;
+  if (balance >= targetGoal) showWinScreen();
+}
+
+function showWinScreen() {
+  updateHighScoreIfNeeded();
+  winBalanceP.textContent = "Final Balance: £" + balance.toLocaleString();
+  winHighscoreP.textContent = "High Score: £" + highScore.toLocaleString();
+  gameScreen.style.display = 'none';
+  betScreen.style.display = 'none';
+  startScreen.style.display = 'none';
+  winScreen.style.display = 'flex';
+  launchConfetti();
+}
+
+/* ——————————————————————————————
+   LOSS HANDLING
+—————————————————————————————— */
+function showLoseOverlayAndReset() {
+  loseOverlay.style.display = 'flex';
+  setTimeout(() => {
+    loseOverlay.style.display = 'none';
+    balance = 10000;
+    streak = 0;
+    updateStreak();
+    showStartScreen();
+  }, 2000);
+}
+
+/* ——————————————————————————————
+   END ROUND
+—————————————————————————————— */
+function endRound(result) {
+  roundOver = true;
+  let msg = "";
+
+  if (result === "player5") {
+    msg = "5 Card Rule! You win £" + currentBet.toLocaleString();
+    balance += currentBet;
+    streak++;
+  }
+  else if (result === "dealer5") {
+    msg = "Dealer 5 Card Rule! You lose £" + currentBet.toLocaleString();
+    balance -= currentBet;
+    streak = 0;
+  }
+  else if (result === "bust") {
+    msg = "You busted! Lose £" + currentBet.toLocaleString();
+    balance -= currentBet;
+    streak = 0;
+  }
+  else if (result === "win") {
+    msg = "You win! Gain £" + currentBet.toLocaleString();
+    balance += currentBet;
+    streak++;
+  }
+  else if (result === "lose") {
+    msg = "Dealer wins. Lose £" + currentBet.toLocaleString();
+    balance -= currentBet;
+    streak = 0;
+  }
+  else if (result === "push") {
+    msg = "Push. No one wins.";
+  }
+
+  previousBet = currentBet;
+
+  infoDiv.textContent = msg;
+  balanceDisplayGame.textContent = "Balance: £" + balance.toLocaleString();
+  updateStreak();
+  renderHands(false);
+  updateHighScoreIfNeeded();
+  checkWinGoal();
+
+  if (balance <= 0) {
+    infoDiv.textContent += " You are out of money.";
+    hitBtn.disabled = true;
+    standBtn.disabled = true;
+    nextRoundBtn.style.display = "none";
+    showLoseOverlayAndReset();
+  } else {
+    nextRoundBtn.style.display = "inline-block";
+  }
+}
+
+/* ——————————————————————————————
+   STREAK UPDATE
+—————————————————————————————— */
+function updateStreak() {
+  streakDiv.textContent = "🔥 Streak: " + streak;
+  triggerStreakAnimation(streak);
+}
+
+/* ——————————————————————————————
+   INIT
+—————————————————————————————— */
+loadHighScore();
+winScreen.style.display = 'none';
+cheatWinScreen.style.display = 'none';
+</script>
+</body>
+</html>
